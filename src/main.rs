@@ -46,7 +46,6 @@ struct Analyzer {
     meta: String,
     scores: Option<(Scores, f64)>,
     error: Option<String>,
-    license: bool,
 }
 impl Analyzer {
     fn new(cc: &eframe::CreationContext<'_>, model_path: Option<PathBuf>) -> Self {
@@ -124,7 +123,6 @@ impl Analyzer {
             meta: String::new(),
             scores: None,
             error: None,
-            license: false,
         }
     }
     fn start(&mut self, path: PathBuf) {
@@ -280,28 +278,8 @@ impl eframe::App for Analyzer {
                 } else {
                     preview(ui); result(ui);
                 }
-                ui.add_space(12.);
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new("ViT-Base/16 · обработка на вашем компьютере").color(MUTED).size(12.));
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.link("Лицензия модели").clicked() { self.license = true; }
-                        ui.label(RichText::new("v0.3.0").color(MUTED).size(12.));
-                    });
-                });
             });
         });
-        if self.license {
-            egui::Window::new("Лицензия модели")
-                .open(&mut self.license)
-                .default_size([560., 440.])
-                .show(ctx, |ui| {
-                    egui::ScrollArea::vertical().show(ui, |ui| {
-                        ui.label(include_str!("../MODEL_NOTICE.md"));
-                        ui.separator();
-                        ui.label(include_str!("../LICENSE-MODEL.txt"));
-                    });
-                });
-        }
     }
 }
 
