@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.env
+instance/
+*.sqlite*
+*.safetensors
+*.bin
+datasets/real/*
+datasets/ai/*
+!datasets/real/.gitkeep
+!datasets/ai/.gitkeep
