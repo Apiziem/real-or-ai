@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/release.yml'
+      - 'scripts/build_offline_windows.py'
   workflow_dispatch:
 permissions:
   contents: read

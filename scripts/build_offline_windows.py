@@ -60,10 +60,17 @@ def main():
         python = stage / "runtime" / "python.exe"
         if not python.is_file():
             raise RuntimeError("Unexpected runtime directory")
-        run("uv", "pip", "install", "--system", "--python", python, "torch==2.8.0",
-            "--index-url", "https://download.pytorch.org/whl/cpu", env=env)
-        run("uv", "pip", "install", "--system", "--python", python,
-            "-r", stage / "requirements.txt", env=env)
+        # uv-managed base interpreters are externally managed. Install into the
+        # copied application's private site-packages, not the managed base.
+        target = stage / "runtime" / "Lib" / "site-packages"
+        target.mkdir(parents=True, exist_ok=True)
+        wheel = ("torch @ https://download.pytorch.org/whl/cpu/"
+                 "torch-2.8.0%2Bcpu-cp312-cp312-win_amd64.whl")
+        run("uv", "pip", "install", "--target", target, "--python", python,
+            "-r", stage / "requirements.txt", wheel, env=env)
+        (stage / "BUILD_INFO.txt").write_text(
+            "Source commit: " + subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True)
+            + "Model revision: " + REVISION + "\n", encoding="utf-8")
         run(python, "-c", "import torch; assert torch.version.cuda is None; print(torch.__version__)", env=env)
         # Exact weights are bundled as-is with their notice and license.
         model = stage / "model"
