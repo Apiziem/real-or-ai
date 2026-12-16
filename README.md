@@ -1,26 +1,36 @@
+# Real or AI — Rust desktop
 
-## Установка
-Python 3.11 рекомендуется; в среде разработки проверен Python 3.12.16. Нужны несколько ГБ свободного диска и RAM.
+Нативный офлайн-анализатор изображений. Единственная страница — загрузка фотографии, предпросмотр и результат модели. Без Python, браузера, сервера, аккаунта, отправки фотографий в сеть или сохранения истории.
 
-    python -m venv .venv
-    .venv\Scripts\Activate.ps1
-    python -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
-    python -m pip install -r requirements.txt
-    python smoke.py --download
-    python app.py
+## Запуск (Windows 10/11, x64)
 
+1. Откройте [Releases](https://github.com/Apiziem/real-or-ai/releases).
+2. Скачайте `Real-or-AI-v0.3.0-Windows-x64.exe`.
+3. Запустите файл и выберите изображение либо перетащите его в окно. Извлекать архив, скачивать модель или устанавливать зависимости не нужно.
+4. Результат появляется после локального вычисления. При первом анализе модель загружается в память; последующие анализы используют её повторно.
 
-Модель: [aaronkantrowitz/ai-image-detection](https://huggingface.co/aaronkantrowitz/ai-image-detection), ревизия a6661e07d38f1a097bba07ca9415538819278f09, Apache-2.0, Google ViT Base 224, дообучение dima806 на CIFAKE, 85.8 млн параметров.
+EXE содержит исходные FP32-веса (~343 MB), поэтому файл большой. Рекомендуется 4+ ГБ свободной ОЗУ и современная 64-битная Windows с графическим драйвером (OpenGL). EXE не подписан цифровой подписью. Сверяйте SHA-256 с опубликованным файлом контрольной суммы.
 
-## Проверки
+Поддерживаются JPEG, PNG и WebP, до 20 МиБ и 40 Мп; анимации отклоняются. Оценка модели не является доказательством происхождения картинки. Уверенный результат не гарантирует корректной классификации.
 
-    python -m pytest -q
-    python smoke.py --download
-    python smoke.py path/to/image.jpg
+## Сборка разработчиком
 
+Rust stable, Cargo. Linux может потребовать библиотеки X11/Wayland/OpenGL и XDG Desktop Portal для диалогов.
 
+```sh
+cargo build --release --locked
+```
 
-## Простой запуск (v0.2.0)
+[Веса модели, фиксированная ревизия](https://huggingface.co/aaronkantrowitz/ai-image-detection/resolve/a6661e07d38f1a097bba07ca9415538819278f09/model.safetensors). SHA-256: `4f5d0d4e8e6475faccca9385a2869648bb1f18d3f64c0239ad2bca909d3adc50`.
 
-[Releases](https://github.com/Apiziem/real-or-ai/releases) · [Инструкция к релизу](docs/RELEASE_v0.2.0.md). Windows x64: распаковать архив и открыть START.bat; Linux x64 / macOS Apple Silicon: bash start.sh. В лёгком архиве первый запуск устанавливает Python, CPU-библиотеки и веса самостоятельно. Нативная автономная Windows-сборка публикуется только при успешном тестировании в CI. Браузер открывается автоматически, сервер привязан к 127.0.0.1 на свободном порту. Остальные платформы непосредственно не проверены.
+```sh
+cargo run --release -- --model model.safetensors
+cargo run --release -- --model model.safetensors --self-test test-result.txt
+```
 
+В Windows для упаковки используйте `target/release/pack.exe target/release/real-or-ai.exe model.safetensors Real-or-AI.exe`. Упаковщик проверяет SHA-256 весов. В готовом EXE модель находится в конце файла и считывается напрямую без распаковки. GitHub Actions собирает, проверяет численное совпадение с эталонной моделью и публикует EXE.
+
+Реализация: Rust, egui/eframe, Candle (CPU), оригинальная архитектура ViT-Base/16 с 12 блоками. Выход класса 0 — REAL, класса 1 — FAKE. Билинейное изменение размера Rust может незначительно отличаться от Pillow; оценка может также отличаться из-за численного округления. Проверка двух синтетических эталонных изображений подтверждает корректность вычислений, но не точность детектора на реальных данных.
+
+Лицензия модели: [Apache-2.0](LICENSE-MODEL.txt), [атрибуция](MODEL_NOTICE.md).
+Старый Python-вариант сохранён в истории Git и релизе v0.2.0.

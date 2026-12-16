@@ -1,62 +1,76 @@
-name: Release v0.2.0
+name: Build and release native Rust v0.3.0
 on:
   push:
     branches: [main]
     paths:
+      - 'src/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
       - '.github/workflows/release.yml'
-      - 'scripts/build_offline_windows.py'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: realai-release-v0-2-0
+  group: realai-rust-v0-3-0
   cancel-in-progress: false
 
 jobs:
-  publish-launcher:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - name: Check and archive launcher
-        run: |
-          bash -n start.sh START.command
-          python3 -m py_compile launcher.py scripts/build_offline_windows.py
-          mkdir -p release-dist
-          git archive --format=zip --prefix=Real-or-AI/ -o release-dist/Real-or-AI-v0.2.0-launcher.zip HEAD
-          cd release-dist
-          sha256sum Real-or-AI-v0.2.0-launcher.zip > Real-or-AI-v0.2.0-launcher.zip.sha256
-          unzip -tq Real-or-AI-v0.2.0-launcher.zip
-      - name: Publish release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh release view v0.2.0 >/dev/null 2>&1; then
-            echo "Release already exists; leaving its existing assets unchanged."
-          else
-            gh release create v0.2.0 release-dist/* --target "$GITHUB_SHA" --title "Real or AI? v0.2.0" --notes-file docs/RELEASE_v0.2.0.md
-          fi
-  windows-offline:
-    needs: publish-launcher
+  windows-native:
     runs-on: windows-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     permissions:
       contents: write
+    env:
+      RUSTFLAGS: "-C target-feature=+crt-static"
+      CARGO_TERM_COLOR: always
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - name: Install build utility
-        run: python -m pip install uv==0.8.24
-      - name: Build and verify portable application
-        run: python scripts/build_offline_windows.py
-      - name: Upload tested Windows package
+      - name: Build native Windows x64 binaries
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          rustup default stable-x86_64-pc-windows-msvc
+          rustc --version
+          cargo test --locked --release --lib
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo build --locked --release --bins
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Download verified weights and pack single EXE
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          curl.exe --fail --location --retry 4 --output model.safetensors "https://huggingface.co/aaronkantrowitz/ai-image-detection/resolve/a6661e07d38f1a097bba07ca9415538819278f09/model.safetensors"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Path release-dist
+          $name = 'Real-or-AI-v0.3.0-Windows-x64.exe'
+          & target/release/pack.exe target/release/real-or-ai.exe model.safetensors "release-dist/$name"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item model.safetensors
+          $sha = (Get-FileHash "release-dist/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$sha  $name" | Set-Content -Encoding ascii "release-dist/$name.sha256"
+      - name: Verify standalone EXE on Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $testDir = Join-Path $env:RUNNER_TEMP 'realai-standalone'
+          New-Item -ItemType Directory -Path $testDir
+          $name = 'Real-or-AI-v0.3.0-Windows-x64.exe'
+          Copy-Item "release-dist/$name" "$testDir/$name"
+          $report = Join-Path $testDir 'self-test.txt'
+          Remove-Item Env:REALAI_MODEL -ErrorAction SilentlyContinue
+          $p = Start-Process -FilePath "$testDir/$name" -WorkingDirectory $testDir -ArgumentList @('--self-test', ('"' + $report + '"')) -PassThru -Wait
+          if (Test-Path $report) { Get-Content $report }
+          if ($p.ExitCode -ne 0) { throw "Standalone self-test failed ($($p.ExitCode))" }
+          if (!(Test-Path $report)) { throw "Self-test report missing" }
+          if (!(Select-String -Path $report -Pattern '^PASS:')) { throw "Self-test did not pass" }
+          Copy-Item $report release-dist/windows-self-test.txt
+      - name: Publish tested single EXE
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
         run: |
-          if gh release view v0.2.0 --json assets --jq '.assets[].name' | grep -Fxq 'Real-or-AI-v0.2.0-Windows-x64-offline.zip'; then
-            echo "Windows package already published."
+          if gh release view v0.3.0 >/dev/null 2>&1; then
+            echo "Release already exists; preserving published assets."
           else
-            gh release upload v0.2.0 release-dist/Real-or-AI-v0.2.0-Windows-x64-offline.zip release-dist/Real-or-AI-v0.2.0-Windows-x64-offline.zip.sha256
+            gh release create v0.3.0 release-dist/* LICENSE-MODEL.txt MODEL_NOTICE.md --target "$GITHUB_SHA" --title "Real or AI v0.3.0 — Native Rust" --notes "Single portable Windows x64 EXE, original model included. No Python, network or installation needed. Tested standalone numerical inference on Windows. Previously published v0.2.0 remains available."
           fi

@@ -1,0 +1,22 @@
+[package]
+name = "real-or-ai"
+version = "0.3.0"
+edition = "2024"
+default-run = "real-or-ai"
+description = "Native single-window local AI image detector"
+
+[dependencies]
+anyhow = "1.0"
+candle-core = "=0.9.1"
+candle-nn = "=0.9.1"
+eframe = { version = "=0.32.3", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
+image = { version = "=0.25.8", default-features = false, features = ["jpeg", "png", "webp"] }
+memmap2 = "0.9"
+rayon = "1.10"
+rfd = { version = "=0.15.4", default-features = false, features = ["xdg-portal", "async-std"] }
+sha2 = "0.10"
+
+[profile.release]
+opt-level = 3
+strip = "symbols"
+codegen-units = 16
