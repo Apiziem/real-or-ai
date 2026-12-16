@@ -10,3 +10,7 @@ datasets/real/*
 datasets/ai/*
 !datasets/real/.gitkeep
 !datasets/ai/.gitkeep
+.realai/
+runtime/
+model/
+release-dist/
