@@ -24,4 +24,8 @@ cargo run --release -- --model model.safetensors
 cargo run --release -- --model model.safetensors --self-test test-result.txt
 ```
 
+## Проверочные изображения 
+
+[Real_or_AI_test.zip](https://github.com/user-attachments/files/36502052/Real_or_AI_test.zip)
+
 
